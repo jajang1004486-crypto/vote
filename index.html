@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학급 투표</title>
+<style>
+  :root {
+    --primary: #4f8cff;
+    --primary-dark: #2f6fe0;
+    --accent: #ffb703;
+    --bg: #f4f7fb;
+    --card-bg: #ffffff;
+    --text: #22314a;
+    --muted: #6b7a90;
+    --danger: #ff5a5f;
+    --success: #2fbf71;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .screen {
+    display: none;
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+  .screen.visible {
+    display: block;
+  }
+
+  /* 학생용: 모바일 최적화, 최대 너비 600px */
+  .mobile-wrap {
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  /* 교사용 진행/결과: 큰 화면(교실 TV/빔프로젝터)용, 넓고 글씨 크게 */
+  .big-wrap {
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+  .big-wrap h1, .big-wrap h2 {
+    font-size: 2.2em;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    font-size: 1.6em;
+    margin: 0 0 8px;
+  }
+  h2 {
+    font-size: 1.3em;
+    margin: 0 0 16px;
+  }
+  p.desc {
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  input[type="text"], input[type="password"] {
+    width: 100%;
+    padding: 14px;
+    font-size: 1.1em;
+    border-radius: 12px;
+    border: 2px solid #dbe3f0;
+    margin-bottom: 12px;
+  }
+
+  button.primary {
+    width: 100%;
+    padding: 16px;
+    font-size: 1.15em;
+    font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    background: var(--primary);
+    color: white;
+    cursor: pointer;
+  }
+  button.primary:active { background: var(--primary-dark); }
+  button.primary:disabled { background: #b7c4da; cursor: not-allowed; }
+
+  button.secondary {
+    padding: 12px;
+    font-size: 1em;
+    border: 2px solid var(--primary);
+    border-radius: 12px;
+    background: white;
+    color: var(--primary);
+    cursor: pointer;
+    margin-top: 8px;
+  }
+
+  button.small {
+    padding: 6px 10px;
+    font-size: 0.85em;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    cursor: pointer;
+    margin-left: 4px;
+  }
+  button.small.danger { border-color: var(--danger); color: var(--danger); }
+
+  .choice-btn {
+    display: block;
+    width: 100%;
+    padding: 22px;
+    margin-bottom: 12px;
+    font-size: 1.2em;
+    font-weight: bold;
+    border-radius: 14px;
+    border: 2px solid var(--primary);
+    background: #eef4ff;
+    color: var(--text);
+    cursor: pointer;
+    text-align: left;
+  }
+  .choice-btn:active { background: var(--primary); color: white; }
+
+  .error-msg {
+    color: var(--danger);
+    font-size: 0.95em;
+    margin: -6px 0 12px;
+    display: none;
+  }
+  .error-msg.visible { display: block; }
+
+  .status-tag {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.85em;
+    font-weight: bold;
+    background: #e0e7ff;
+    color: var(--primary-dark);
+  }
+  .status-tag.진행중 { background: #d1fae5; color: #047857; }
+  .status-tag.마감 { background: #fee2e2; color: #b91c1c; }
+
+  .bar-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .bar-label {
+    width: 130px;
+    font-weight: bold;
+    flex-shrink: 0;
+  }
+  .bar-track {
+    flex: 1;
+    background: #e8edf5;
+    border-radius: 8px;
+    overflow: hidden;
+    height: 28px;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 8px 0 0 8px;
+    transition: width 0.3s ease;
+  }
+  .big-wrap .bar-track { height: 48px; }
+  .big-wrap .bar-label { width: 200px; font-size: 1.1em; }
+
+  .join-code-display {
+    font-size: 3em;
+    font-weight: bold;
+    letter-spacing: 0.1em;
+    text-align: center;
+    padding: 20px;
+    background: #eef4ff;
+    border-radius: 14px;
+    margin-bottom: 20px;
+  }
+
+  .question-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    gap: 8px;
+  }
+  .question-list-item .q-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin: 16px 0;
+  }
+  .btn-row button {
+    flex: 1;
+  }
+
+  .center-msg {
+    text-align: center;
+    padding: 60px 20px;
+  }
+  .center-msg .icon {
+    font-size: 3em;
+    margin-bottom: 12px;
+  }
+
+  select#progress-question-select {
+    width: 100%;
+    padding: 12px;
+    font-size: 1.05em;
+    border-radius: 10px;
+    border: 2px solid #dbe3f0;
+    margin-bottom: 12px;
+  }
+
+  .empty-hint {
+    color: var(--muted);
+    text-align: center;
+    padding: 20px;
+  }
+
+  #config-banner {
+    display: none;
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    background: #fff3cd;
+    border-bottom: 1px solid #ffe08a;
+    color: #7a5b00;
+    padding: 10px 16px;
+    font-size: 0.9em;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="config-banner">⚙️ 설정이 필요해요 — Supabase 연결 정보(config.js)가 아직 없어서, 지금은 이 브라우저에만 임시로 저장됩니다.</div>
+
+<!-- ===================== 학생용 화면 ===================== -->
+
+<!-- 학생 ① 참여코드 입력 -->
+<section id="screen-student-join" class="screen mobile-wrap visible">
+  <div class="card">
+    <h1>학급 투표 참여하기</h1>
+    <p class="desc">선생님이 알려주신 참여코드를 입력해주세요.</p>
+    <input type="text" id="join-code-input" placeholder="참여코드 입력" inputmode="numeric" maxlength="4">
+    <p class="error-msg" id="join-code-error">참여코드가 올바르지 않습니다. 다시 확인해주세요.</p>
+    <button class="primary" id="join-code-submit">입장</button>
+  </div>
+</section>
+
+<!-- 학생 ② 투표 화면 -->
+<section id="screen-student-vote" class="screen mobile-wrap">
+  <div class="card">
+    <span class="status-tag 진행중">진행중</span>
+    <h1 id="vote-question-text"></h1>
+    <div id="vote-choices"></div>
+  </div>
+</section>
+
+<!-- 학생 ③ 대기/완료 화면 -->
+<section id="screen-student-wait" class="screen mobile-wrap">
+  <div class="card center-msg">
+    <div class="icon" id="wait-icon">⏳</div>
+    <h2 id="wait-title">질문을 기다리는 중</h2>
+    <p class="desc" id="wait-desc">선생님이 투표를 시작하면 알려드릴게요!</p>
+  </div>
+</section>
+
+<!-- 학생 ④ 결과 화면 -->
+<section id="screen-student-result" class="screen mobile-wrap">
+  <div class="card">
+    <h1>투표 결과</h1>
+    <p class="desc" id="student-result-question"></p>
+    <div class="bar-chart" id="student-result-chart"></div>
+  </div>
+</section>
+
+<!-- ===================== 교사용 화면 ===================== -->
+
+<!-- 교사 ① 로그인 -->
+<section id="screen-teacher-login" class="screen mobile-wrap">
+  <div class="card">
+    <h1>교사 화면 입장</h1>
+    <p class="desc">비밀번호를 입력해주세요.</p>
+    <input type="password" id="teacher-pw-input" placeholder="비밀번호">
+    <p class="error-msg" id="teacher-pw-error">비밀번호가 올바르지 않습니다.</p>
+    <button class="primary" id="teacher-pw-submit">입장</button>
+  </div>
+</section>
+
+<!-- 교사 ② 질문 관리 -->
+<section id="screen-teacher-manage" class="screen mobile-wrap">
+  <div class="card">
+    <h2 id="question-form-title">질문 등록</h2>
+    <input type="text" id="q-text" placeholder="질문 내용">
+    <input type="text" id="q-choice-1" placeholder="선택지 1">
+    <input type="text" id="q-choice-2" placeholder="선택지 2">
+    <input type="text" id="q-choice-3" placeholder="선택지 3">
+    <input type="text" id="q-choice-4" placeholder="선택지 4">
+    <p class="error-msg" id="q-form-error">질문과 선택지 4개를 모두 입력해주세요.</p>
+    <button class="primary" id="q-form-submit">질문 추가</button>
+    <button class="secondary" id="q-form-cancel" style="display:none;">수정 취소</button>
+  </div>
+  <div class="card">
+    <h2>등록된 질문 목록</h2>
+    <div id="question-list"></div>
+    <button class="secondary" id="go-to-progress" style="width:100%;">진행 화면으로 이동</button>
+  </div>
+</section>
+
+<!-- 교사 ③ 진행 화면 (큰 화면용) -->
+<section id="screen-teacher-progress" class="screen big-wrap">
+  <div class="card">
+    <h1>투표 진행</h1>
+    <div class="join-code-display" id="progress-join-code">----</div>
+    <p class="desc">참여코드로 학생들을 입장시켜주세요.</p>
+  </div>
+  <div class="card" id="progress-no-questions" style="display:none;">
+    <p class="empty-hint">등록된 질문이 없습니다. 질문 관리 화면에서 먼저 질문을 등록해주세요.</p>
+  </div>
+  <div class="card" id="progress-main">
+    <select id="progress-question-select"></select>
+    <p><span class="status-tag" id="progress-status">대기</span> · 현재 투표 수: <strong id="progress-vote-count">0명</strong></p>
+    <div class="btn-row">
+      <button class="primary" id="progress-start">투표 시작</button>
+      <button class="primary" id="progress-close">투표 마감</button>
+      <button class="primary" id="progress-next">다음 질문</button>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="secondary" id="progress-back-manage">질문 관리로</button>
+    <button class="secondary" id="progress-go-result">결과 화면으로 이동</button>
+  </div>
+</section>
+
+<!-- 교사 ④ 결과 화면 (큰 화면용) -->
+<section id="screen-teacher-result" class="screen big-wrap">
+  <div class="card">
+    <h1>투표 결과</h1>
+    <h2 id="teacher-result-question"></h2>
+    <div class="bar-chart" id="teacher-result-chart"></div>
+  </div>
+  <button class="secondary" id="result-back-progress">진행 화면으로</button>
+</section>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script src="config.js" onerror="console.warn('config.js 없음: 설정이 필요해요 배너를 띄웁니다 (정상 상태)')"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---- 임시 설정 ----
+  var TEACHER_PASSWORD = 'teacher123';
+  var DB_KEY = 'va_db';
+
+  // ---- Supabase 연동 (config.js가 없으면 비활성 상태로 동작) ----
+  function computeIsSupabaseConfigured() {
+    return !!(
+      window.SUPABASE_URL &&
+      window.SUPABASE_ANON_KEY &&
+      window.SUPABASE_URL.indexOf('YOUR_PROJECT') === -1 &&
+      window.SUPABASE_ANON_KEY.indexOf('YOUR_ANON_KEY') === -1
+    );
+  }
+
+  var isSupabaseConfigured = computeIsSupabaseConfigured();
+  var supabaseClient = null;
+  if (isSupabaseConfigured && window.supabase && window.supabase.createClient) {
+    supabaseClient = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  } else {
+    isSupabaseConfigured = false;
+  }
+  document.getElementById('config-banner').style.display = isSupabaseConfigured ? 'none' : 'block';
+
+  // vote_records: {question_id, choice_index, created_at} — 학생 식별 정보는 저장하지 않음
+  function saveVoteRecordToSupabase(questionId, choiceIndex) {
+    if (!supabaseClient) return;
+    supabaseClient.from('vote_records').insert({ question_id: questionId, choice_index: choiceIndex })
+      .then(function (res) {
+        if (res.error) console.warn('Supabase 저장 실패 (로컬 저장은 정상 진행됨):', res.error);
+      });
+  }
+
+  function loadVoteCountsFromSupabase(questionId) {
+    if (!supabaseClient) return Promise.resolve(null);
+    return supabaseClient.from('vote_records').select('choice_index').eq('question_id', questionId)
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var counts = [0, 0, 0, 0];
+        (res.data || []).forEach(function (row) {
+          if (row.choice_index >= 1 && row.choice_index <= 4) counts[row.choice_index - 1]++;
+        });
+        return counts;
+      })
+      .catch(function (e) {
+        console.warn('Supabase 결과 불러오기 실패 (로컬 집계로 대체):', e);
+        return null;
+      });
+  }
+
+  function refreshResultsIfConfigured(q, container) {
+    if (!isSupabaseConfigured) return;
+    loadVoteCountsFromSupabase(q.id).then(function (counts) {
+      if (counts) renderBarChart(container, q.choices, counts);
+    });
+  }
+
+  // ---- 상태 ----
+  var teacherAuthed = false;
+  var studentJoined = false;
+  var editingQuestionId = null;
+  var selectedQuestionId = null; // 교사가 진행 화면에서 고른(아직 시작 전일 수 있는) 질문
+  var db = loadDb();
+
+  function defaultDb() {
+    return { questions: [], currentQuestionId: null, joinCode: null, votes: [] };
+  }
+
+  function loadDb() {
+    try {
+      var raw = localStorage.getItem(DB_KEY);
+      if (!raw) return defaultDb();
+      var parsed = JSON.parse(raw);
+      return Object.assign(defaultDb(), parsed);
+    } catch (e) {
+      return defaultDb();
+    }
+  }
+
+  function persist() {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+  }
+
+  function generateId() {
+    return 'q_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function generateJoinCode() {
+    return String(Math.floor(1000 + Math.random() * 9000));
+  }
+
+  function getCurrentQuestion() {
+    return db.questions.find(function (q) { return q.id === db.currentQuestionId; }) || null;
+  }
+
+  function hasVoted(questionId) {
+    return localStorage.getItem('va_voted_' + questionId) !== null;
+  }
+
+  // ---- 화면 전환 ----
+  function show(id) {
+    document.querySelectorAll('.screen').forEach(function (el) {
+      el.classList.toggle('visible', el.id === id);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function currentVisibleScreen() {
+    var el = document.querySelector('.screen.visible');
+    return el ? el.id : null;
+  }
+
+  // ---- 학생 플로우 ----
+  function setWaitMessage(icon, title, desc) {
+    document.getElementById('wait-icon').textContent = icon;
+    document.getElementById('wait-title').textContent = title;
+    document.getElementById('wait-desc').textContent = desc;
+  }
+
+  function renderVoteScreen(q) {
+    document.getElementById('vote-question-text').textContent = q.text;
+    var wrap = document.getElementById('vote-choices');
+    wrap.innerHTML = '';
+    q.choices.forEach(function (choiceText, idx) {
+      var btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      btn.textContent = (idx + 1) + '. ' + choiceText;
+      btn.addEventListener('click', function () { submitVote(q, idx + 1); });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function submitVote(q, choiceIndex) {
+    db.votes.push({ question_id: q.id, choice_index: choiceIndex, created_at: Date.now() });
+    persist();
+    localStorage.setItem('va_voted_' + q.id, String(choiceIndex));
+    saveVoteRecordToSupabase(q.id, choiceIndex);
+    renderStudentFlow();
+  }
+
+  function countVotes(questionId) {
+    var counts = [0, 0, 0, 0];
+    db.votes.forEach(function (v) {
+      if (v.question_id === questionId && v.choice_index >= 1 && v.choice_index <= 4) {
+        counts[v.choice_index - 1]++;
+      }
+    });
+    return counts;
+  }
+
+  function renderBarChart(container, choices, counts) {
+    container.innerHTML = '';
+    var max = Math.max(1, counts[0], counts[1], counts[2], counts[3]);
+    choices.forEach(function (label, idx) {
+      var row = document.createElement('div');
+      row.className = 'bar-row';
+      var lbl = document.createElement('div');
+      lbl.className = 'bar-label';
+      lbl.textContent = label + ' (' + counts[idx] + '표)';
+      var track = document.createElement('div');
+      track.className = 'bar-track';
+      var fill = document.createElement('div');
+      fill.className = 'bar-fill';
+      fill.style.width = Math.round((counts[idx] / max) * 100) + '%';
+      track.appendChild(fill);
+      row.appendChild(lbl);
+      row.appendChild(track);
+      container.appendChild(row);
+    });
+  }
+
+  function renderStudentResult(q) {
+    document.getElementById('student-result-question').textContent = q.text;
+    var container = document.getElementById('student-result-chart');
+    renderBarChart(container, q.choices, countVotes(q.id));
+    refreshResultsIfConfigured(q, container);
+  }
+
+  function renderStudentFlow() {
+    if (!studentJoined) { show('screen-student-join'); return; }
+    var q = getCurrentQuestion();
+    if (!q || q.status === '대기') {
+      setWaitMessage('⏳', '질문을 기다리는 중', '선생님이 투표를 시작하면 알려드릴게요!');
+      show('screen-student-wait');
+      return;
+    }
+    if (q.status === '진행중') {
+      if (hasVoted(q.id)) {
+        setWaitMessage('✅', '투표 완료!', '선생님이 결과를 보여줄 때까지 기다려주세요.');
+        show('screen-student-wait');
+      } else {
+        renderVoteScreen(q);
+        show('screen-student-vote');
+      }
+      return;
+    }
+    if (q.status === '마감') {
+      renderStudentResult(q);
+      show('screen-student-result');
+    }
+  }
+
+  document.getElementById('join-code-submit').addEventListener('click', function () {
+    var input = document.getElementById('join-code-input');
+    var errorEl = document.getElementById('join-code-error');
+    var code = input.value.trim();
+    if (!db.joinCode || code !== db.joinCode) {
+      errorEl.classList.add('visible');
+      return;
+    }
+    errorEl.classList.remove('visible');
+    studentJoined = true;
+    renderStudentFlow();
+  });
+
+  // ---- 교사: 로그인 ----
+  document.getElementById('teacher-pw-submit').addEventListener('click', function () {
+    var input = document.getElementById('teacher-pw-input');
+    var errorEl = document.getElementById('teacher-pw-error');
+    if (input.value !== TEACHER_PASSWORD) {
+      errorEl.classList.add('visible');
+      return;
+    }
+    errorEl.classList.remove('visible');
+    teacherAuthed = true;
+    renderQuestionList();
+    show('screen-teacher-manage');
+  });
+
+  // ---- 교사: 질문 관리 ----
+  function resetQuestionForm() {
+    ['q-text', 'q-choice-1', 'q-choice-2', 'q-choice-3', 'q-choice-4'].forEach(function (id) {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('q-form-error').classList.remove('visible');
+    editingQuestionId = null;
+    document.getElementById('question-form-title').textContent = '질문 등록';
+    document.getElementById('q-form-submit').textContent = '질문 추가';
+    document.getElementById('q-form-cancel').style.display = 'none';
+  }
+
+  document.getElementById('q-form-submit').addEventListener('click', function () {
+    var text = document.getElementById('q-text').value.trim();
+    var choices = [1, 2, 3, 4].map(function (n) {
+      return document.getElementById('q-choice-' + n).value.trim();
+    });
+    var errorEl = document.getElementById('q-form-error');
+    if (!text || choices.some(function (c) { return !c; })) {
+      errorEl.classList.add('visible');
+      return;
+    }
+    errorEl.classList.remove('visible');
+
+    if (editingQuestionId) {
+      var q = db.questions.find(function (x) { return x.id === editingQuestionId; });
+      if (q) { q.text = text; q.choices = choices; }
+    } else {
+      db.questions.push({
+        id: generateId(),
+        order: db.questions.length + 1,
+        text: text,
+        choices: choices,
+        status: '대기'
+      });
+    }
+    persist();
+    resetQuestionForm();
+    renderQuestionList();
+  });
+
+  document.getElementById('q-form-cancel').addEventListener('click', resetQuestionForm);
+
+  function startEditQuestion(q) {
+    editingQuestionId = q.id;
+    document.getElementById('q-text').value = q.text;
+    [1, 2, 3, 4].forEach(function (n) {
+      document.getElementById('q-choice-' + n).value = q.choices[n - 1];
+    });
+    document.getElementById('question-form-title').textContent = '질문 수정';
+    document.getElementById('q-form-submit').textContent = '수정 완료';
+    document.getElementById('q-form-cancel').style.display = 'inline-block';
+    document.getElementById('q-text').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function reindexOrder() {
+    db.questions.forEach(function (q, i) { q.order = i + 1; });
+  }
+
+  function deleteQuestion(q) {
+    if (!confirm('"' + q.text + '" 질문을 삭제할까요?')) return;
+    db.questions = db.questions.filter(function (x) { return x.id !== q.id; });
+    if (db.currentQuestionId === q.id) db.currentQuestionId = null;
+    reindexOrder();
+    persist();
+    renderQuestionList();
+  }
+
+  function moveQuestion(q, dir) {
+    var idx = db.questions.findIndex(function (x) { return x.id === q.id; });
+    var swapIdx = idx + dir;
+    if (swapIdx < 0 || swapIdx >= db.questions.length) return;
+    var tmp = db.questions[idx];
+    db.questions[idx] = db.questions[swapIdx];
+    db.questions[swapIdx] = tmp;
+    reindexOrder();
+    persist();
+    renderQuestionList();
+  }
+
+  function renderQuestionList() {
+    var wrap = document.getElementById('question-list');
+    wrap.innerHTML = '';
+    if (db.questions.length === 0) {
+      wrap.innerHTML = '<p class="empty-hint">등록된 질문이 없습니다. 위에서 질문을 추가해주세요.</p>';
+      return;
+    }
+    db.questions.slice().sort(function (a, b) { return a.order - b.order; }).forEach(function (q, i, arr) {
+      var item = document.createElement('div');
+      item.className = 'question-list-item';
+
+      var textEl = document.createElement('span');
+      textEl.className = 'q-text';
+      textEl.textContent = q.order + '. ' + q.text;
+      item.appendChild(textEl);
+
+      var statusEl = document.createElement('span');
+      statusEl.className = 'status-tag ' + q.status;
+      statusEl.textContent = q.status;
+      item.appendChild(statusEl);
+
+      var upBtn = document.createElement('button');
+      upBtn.className = 'small';
+      upBtn.textContent = '↑';
+      upBtn.disabled = i === 0;
+      upBtn.addEventListener('click', function () { moveQuestion(q, -1); });
+      item.appendChild(upBtn);
+
+      var downBtn = document.createElement('button');
+      downBtn.className = 'small';
+      downBtn.textContent = '↓';
+      downBtn.disabled = i === arr.length - 1;
+      downBtn.addEventListener('click', function () { moveQuestion(q, 1); });
+      item.appendChild(downBtn);
+
+      var editBtn = document.createElement('button');
+      editBtn.className = 'small';
+      editBtn.textContent = '수정';
+      editBtn.addEventListener('click', function () { startEditQuestion(q); });
+      item.appendChild(editBtn);
+
+      var delBtn = document.createElement('button');
+      delBtn.className = 'small danger';
+      delBtn.textContent = '삭제';
+      delBtn.addEventListener('click', function () { deleteQuestion(q); });
+      item.appendChild(delBtn);
+
+      wrap.appendChild(item);
+    });
+  }
+
+  document.getElementById('go-to-progress').addEventListener('click', function () {
+    if (!teacherAuthed) { show('screen-teacher-login'); return; }
+    if (!db.joinCode) { db.joinCode = generateJoinCode(); persist(); }
+    renderProgress();
+    show('screen-teacher-progress');
+  });
+
+  // ---- 교사: 진행 화면 ----
+  function renderProgress() {
+    document.getElementById('progress-join-code').textContent = db.joinCode || '----';
+
+    var noQ = document.getElementById('progress-no-questions');
+    var main = document.getElementById('progress-main');
+    if (db.questions.length === 0) {
+      noQ.style.display = 'block';
+      main.style.display = 'none';
+      return;
+    }
+    noQ.style.display = 'none';
+    main.style.display = 'block';
+
+    if (!selectedQuestionId || !db.questions.some(function (q) { return q.id === selectedQuestionId; })) {
+      selectedQuestionId = db.currentQuestionId || db.questions.slice().sort(function (a, b) { return a.order - b.order; })[0].id;
+    }
+
+    var select = document.getElementById('progress-question-select');
+    select.innerHTML = '';
+    db.questions.slice().sort(function (a, b) { return a.order - b.order; }).forEach(function (q) {
+      var opt = document.createElement('option');
+      opt.value = q.id;
+      opt.textContent = q.order + '. ' + q.text + ' [' + q.status + ']';
+      if (q.id === selectedQuestionId) opt.selected = true;
+      select.appendChild(opt);
+    });
+
+    var current = getCurrentQuestion();
+    var statusTag = document.getElementById('progress-status');
+    var displayStatus = current ? current.status : '대기';
+    statusTag.textContent = displayStatus;
+    statusTag.className = 'status-tag ' + displayStatus;
+
+    var voteCount = current ? db.votes.filter(function (v) { return v.question_id === current.id; }).length : 0;
+    document.getElementById('progress-vote-count').textContent = voteCount + '명';
+  }
+
+  document.getElementById('progress-question-select').addEventListener('change', function (e) {
+    selectedQuestionId = e.target.value;
+    renderProgress();
+  });
+
+  document.getElementById('progress-start').addEventListener('click', function () {
+    var q = db.questions.find(function (x) { return x.id === selectedQuestionId; });
+    if (!q) return;
+    q.status = '진행중';
+    db.currentQuestionId = q.id;
+    persist();
+    renderProgress();
+  });
+
+  document.getElementById('progress-close').addEventListener('click', function () {
+    var q = getCurrentQuestion();
+    if (!q) return;
+    q.status = '마감';
+    persist();
+    renderProgress();
+  });
+
+  document.getElementById('progress-next').addEventListener('click', function () {
+    var sorted = db.questions.slice().sort(function (a, b) { return a.order - b.order; });
+    var current = getCurrentQuestion();
+    var currentIdx = current ? sorted.findIndex(function (q) { return q.id === current.id; }) : -1;
+    var next = sorted[currentIdx + 1];
+    if (!next) { alert('마지막 질문입니다.'); return; }
+    if (current && current.status === '진행중') current.status = '마감';
+    next.status = '진행중';
+    db.currentQuestionId = next.id;
+    selectedQuestionId = next.id;
+    persist();
+    renderProgress();
+  });
+
+  document.getElementById('progress-back-manage').addEventListener('click', function () {
+    renderQuestionList();
+    show('screen-teacher-manage');
+  });
+
+  document.getElementById('progress-go-result').addEventListener('click', function () {
+    renderTeacherResult();
+    show('screen-teacher-result');
+  });
+
+  // ---- 교사: 결과 화면 ----
+  function renderTeacherResult() {
+    var q = getCurrentQuestion();
+    if (!q) {
+      document.getElementById('teacher-result-question').textContent = '진행 중인 질문이 없습니다.';
+      document.getElementById('teacher-result-chart').innerHTML = '';
+      return;
+    }
+    document.getElementById('teacher-result-question').textContent = q.text;
+    var container = document.getElementById('teacher-result-chart');
+    renderBarChart(container, q.choices, countVotes(q.id));
+    refreshResultsIfConfigured(q, container);
+  }
+
+  document.getElementById('result-back-progress').addEventListener('click', function () {
+    renderProgress();
+    show('screen-teacher-progress');
+  });
+
+  // ---- 탭 간 동기화 (같은 브라우저의 다른 탭에서 localStorage가 바뀌면 반영) ----
+  window.addEventListener('storage', function (e) {
+    if (e.key !== DB_KEY) return;
+    db = loadDb();
+    var visible = currentVisibleScreen();
+    if (visible && visible.indexOf('student') !== -1) renderStudentFlow();
+    else if (visible === 'screen-teacher-manage') renderQuestionList();
+    else if (visible === 'screen-teacher-progress') renderProgress();
+    else if (visible === 'screen-teacher-result') renderTeacherResult();
+  });
+
+  // ---- 시작 화면 ----
+  renderStudentFlow();
+})();
+</script>
+
+</body>
+</html>
